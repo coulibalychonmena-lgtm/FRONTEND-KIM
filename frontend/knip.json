@@ -1,0 +1,7 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["src/main.tsx", "tests/unit/**/*.test.{ts,tsx}", "tests/e2e/**/*.spec.ts", "scripts/*.mjs", "playwright.config.ts"],
+  "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}", "scripts/*.mjs"],
+  "ignore": ["src/shared/api/generated-api-types.ts"],
+  "ignoreDependencies": ["@vitest/coverage-v8", "@testing-library/jest-dom", "jsdom"]
+}

@@ -1,0 +1,57 @@
+{
+  "name": "kim-frontend",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "npm run api:types && node scripts/dev-with-mock.mjs",
+    "mock-api": "node scripts/mock-api.mjs",
+    "start:prod": "npm run build && vite preview --open",
+    "dev": "vite",
+    "build": "npm run api:types && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "dead-code": "knip",
+    "api:types": "node scripts/generate-api-types.mjs",
+    "api:types:check": "node scripts/check-generated-types.mjs",
+    "bundle:size": "node scripts/check-bundle-size.mjs",
+    "test:coverage": "vitest run --coverage",
+    "check": "npm run api:types:check && npm run typecheck && npm run lint && npm test && npm run dead-code && npm run build && npm run bundle:size"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "5.108.4",
+    "openapi-fetch": "0.17.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "6.30.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@playwright/test": "1.65.2",
+    "@testing-library/jest-dom": "8.0.0",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.14",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "9.39.5",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "jsdom": "31.0.1",
+    "knip": "6.50.0",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.1",
+    "vitest": "5.1.2",
+    "vitest-axe": "0.1.0"
+  }
+}

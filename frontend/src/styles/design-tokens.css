@@ -1,0 +1,54 @@
+/* Jetons de design (guide F-4) : seul fichier où une valeur de couleur peut s'écrire.
+   Contrastes vérifiés WCAG AA : texte courant ≥ 4,5:1. L'orange du Centre (#F04C23, CDC §8.1)
+   porte du texte sombre (4,8:1) ; en texte sur fond clair on utilise --color-action-text. */
+:root {
+  color-scheme: light dark;
+  --color-action: #F04C23;
+  --color-on-action: #1A1512;
+  --color-action-text: #B8330F;
+  --color-success: #1B6E3A;
+  --color-success-soft: #E3F3E9;
+  --color-danger: #B3261E;
+  --color-on-danger: #FFFFFF;
+  --color-danger-soft: #FBE7E5;
+  --color-warning-soft: #FFF1D6;
+  --color-surface: #FFFFFF;
+  --color-surface-raised: #F6F3F0;
+  --color-surface-sunken: #ECE7E2;
+  --color-text: #1A1512;
+  --color-text-muted: #5C5651;
+  --color-border: #CFC8C1;
+  --color-focus: #0B57D0;
+  --color-whatsapp-bubble: #DCF8C6;
+  --color-whatsapp-wallpaper: #EFE7DD;
+
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+  --space-5: 1.5rem; --space-6: 2rem; --space-7: 3rem;
+  --radius-sm: 0.375rem; --radius-md: 0.75rem; --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 12%), 0 2px 8px rgb(0 0 0 / 8%);
+  --shadow-overlay: 0 8px 32px rgb(0 0 0 / 35%);
+  --font-system: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans KR', sans-serif;
+  --tap-size: 2.75rem; /* 44 px : zone tactile minimale */
+  --content-width: 72rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --color-action-text: #FF8A66;
+    --color-success: #6FD08F;
+    --color-success-soft: #14301F;
+    --color-danger: #FF8A80;
+    --color-on-danger: #1A1512;
+    --color-danger-soft: #3A1A18;
+    --color-warning-soft: #3A2E12;
+    --color-surface: #161210;
+    --color-surface-raised: #211C19;
+    --color-surface-sunken: #2B2521;
+    --color-text: #F5F1EE;
+    --color-text-muted: #B8B0A9;
+    --color-border: #4A433E;
+    --color-focus: #8AB4F8;
+    --color-whatsapp-bubble: #1F4D2B;
+    --color-whatsapp-wallpaper: #1B1815;
+  }
+}

@@ -1,0 +1,528 @@
+# Contrat d'API PROPOSÉ par l'équipe frontend (issue « besoin-api », guide §16.5).
+# Il sert de source aux types tant que backend/openapi/kim-api.json n'existe pas (jalon J1).
+# Dès que le backend le livre, scripts/generate-api-types.mjs l'utilise à la place de ce fichier.
+openapi: 3.1.0
+info: { title: Kim — API (proposition frontend, WhatsApp seul), version: 0.1.0 }
+servers: [{ url: /api/v1 }]
+x-shared:
+  idem: &idem { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+  ticket: &ticket { name: X-Confirmation-Ticket, in: header, required: true, schema: { type: string } }
+  ticket-optional: &ticket_optional { name: X-Confirmation-Ticket, in: header, required: false, schema: { type: string } }
+  cursor: &cursor { name: cursor, in: query, schema: { type: string } }
+  size: &size { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+  errs: &errs
+    '401': { $ref: '#/components/responses/Error' }
+    '403': { $ref: '#/components/responses/Error' }
+    '404': { $ref: '#/components/responses/Error' }
+    '409': { $ref: '#/components/responses/Error' }
+    '422': { $ref: '#/components/responses/Error' }
+    '429': { $ref: '#/components/responses/Error' }
+    '503': { $ref: '#/components/responses/Error' }
+  content-collection: &content_collection
+    get:
+      summary: Liste des fiches (brouillons et publiées)
+      parameters:
+        - *cursor
+        - *size
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/PublicationStatus' } }
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Page de fiches, content: { application/json: { schema: { $ref: '#/components/schemas/ContentPage' } } } }
+        <<: *errs
+    post:
+      summary: Créer une fiche
+      parameters: [*idem]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ContentWrite' } } } }
+      responses:
+        '201': { description: Fiche créée, content: { application/json: { schema: { $ref: '#/components/schemas/ContentEntry' } } } }
+        <<: *errs
+  content-item: &content_item
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      summary: Lire une fiche
+      responses:
+        '200': { description: La fiche, content: { application/json: { schema: { $ref: '#/components/schemas/ContentEntry' } } } }
+        <<: *errs
+    patch:
+      summary: Modifier une fiche (le serveur relance la traduction)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ContentWrite' } } } }
+      responses:
+        '200': { description: Fiche modifiée, content: { application/json: { schema: { $ref: '#/components/schemas/ContentEntry' } } } }
+        <<: *errs
+    delete:
+      summary: Supprimer (corbeille 30 jours)
+      parameters: [*ticket]
+      responses: { '204': { description: Supprimée }, <<: *errs }
+paths:
+  /health/:
+    get: { summary: Sonde de santé, responses: { '200': { description: OK, content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string } } } } } } } }
+  /center-information:
+    get: { summary: Informations publiques du Centre, responses: { '200': { description: Informations, content: { application/json: { schema: { $ref: '#/components/schemas/CenterInformation' } } } } } }
+  /opening-hours:
+    get: { summary: Horaires publics, responses: { '200': { description: Horaires, content: { application/json: { schema: { $ref: '#/components/schemas/OpeningHours' } } } } } }
+  /site-backgrounds:
+    get: { summary: Fonds de la page d'accueil, responses: { '200': { description: Fonds, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/SiteBackground' } } } } } } }
+  /rooms: { get: { summary: Salles publiées, responses: { '200': { $ref: '#/components/responses/PublicPage' } } } }
+  /activities: { get: { summary: Formations publiées, responses: { '200': { $ref: '#/components/responses/PublicPage' } } } }
+  /events: { get: { summary: Événements à venir, responses: { '200': { $ref: '#/components/responses/PublicPage' } } } }
+  /news: { get: { summary: Actualités publiées, responses: { '200': { $ref: '#/components/responses/PublicPage' } } } }
+  /legal-pages/{slug}:
+    get:
+      summary: Page légale dans la langue demandée
+      parameters: [{ name: slug, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: Page, content: { application/json: { schema: { $ref: '#/components/schemas/LegalPage' } } } }, '404': { $ref: '#/components/responses/Error' } }
+  /auth/login:
+    post:
+      summary: Connexion du personnel
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LoginRequest' } } } }
+      responses: { '200': { description: Résultat, content: { application/json: { schema: { $ref: '#/components/schemas/LoginResult' } } } }, '401': { $ref: '#/components/responses/Error' }, '429': { $ref: '#/components/responses/Error' } }
+  /auth/two-factor:
+    post:
+      summary: Seconde étape (code temporaire)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TwoFactorRequest' } } } }
+      responses: { '200': { description: Session, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }, '401': { $ref: '#/components/responses/Error' }, '429': { $ref: '#/components/responses/Error' } }
+  /auth/refresh:
+    post: { summary: Renouvellement par cookie HttpOnly, responses: { '200': { description: Session, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }, '401': { $ref: '#/components/responses/Error' } } }
+  /auth/logout:
+    post: { summary: Déconnexion, responses: { '204': { description: Déconnecté } } }
+  /auth/reauthenticate:
+    post:
+      summary: Ré-authentification récente pour les actions de niveau 3
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReauthenticateRequest' } } } }
+      responses: { '204': { description: Ré-authentifié }, '401': { $ref: '#/components/responses/Error' } }
+  /admin/confirmations:
+    post:
+      summary: Obtenir un ticket de confirmation (usage unique, 60 s)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ConfirmationRequest' } } } }
+      responses: { '200': { description: Ticket, content: { application/json: { schema: { $ref: '#/components/schemas/ConfirmationTicket' } } } }, <<: *errs }
+  /admin/stats:
+    get: { summary: Chiffres de la page « Aujourd'hui », responses: { '200': { description: Résumé, content: { application/json: { schema: { $ref: '#/components/schemas/TodaySummary' } } } }, <<: *errs } }
+  /admin/rooms: *content_collection
+  /admin/rooms/{id}: *content_item
+  /admin/activities: *content_collection
+  /admin/activities/{id}: *content_item
+  /admin/events: *content_collection
+  /admin/events/{id}: *content_item
+  /admin/news: *content_collection
+  /admin/news/{id}: *content_item
+  /admin/faq-entries: *content_collection
+  /admin/faq-entries/{id}: *content_item
+  /admin/legal-pages: *content_collection
+  /admin/legal-pages/{id}: *content_item
+  /admin/content-versions/{resource}/{id}:
+    parameters:
+      - { name: resource, in: path, required: true, schema: { $ref: '#/components/schemas/ContentResource' } }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get: { summary: Historique des versions, responses: { '200': { description: Versions, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ContentVersion' } } } } }, <<: *errs } }
+  /admin/content-versions/{resource}/{id}/{version}/restore:
+    post:
+      summary: Restaurer une version
+      parameters:
+        - { name: resource, in: path, required: true, schema: { $ref: '#/components/schemas/ContentResource' } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: version, in: path, required: true, schema: { type: integer } }
+      responses: { '200': { description: Fiche restaurée, content: { application/json: { schema: { $ref: '#/components/schemas/ContentEntry' } } } }, <<: *errs }
+  /admin/trash:
+    get: { summary: Corbeille (30 jours), responses: { '200': { description: Éléments, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/TrashItem' } } } } }, <<: *errs } }
+  /admin/trash/{id}/restore:
+    post: { summary: Restaurer depuis la corbeille, parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }], responses: { '204': { description: Restauré }, <<: *errs } }
+  /admin/csv-templates/{resource}:
+    get: { summary: Modèle CSV à télécharger, parameters: [{ name: resource, in: path, required: true, schema: { $ref: '#/components/schemas/ContentResource' } }], responses: { '200': { description: Fichier CSV, content: { text/csv: { schema: { type: string } } } }, <<: *errs } }
+  /admin/csv-exports/{resource}:
+    get: { summary: Export CSV, parameters: [{ name: resource, in: path, required: true, schema: { $ref: '#/components/schemas/ContentResource' } }], responses: { '200': { description: Fichier CSV, content: { text/csv: { schema: { type: string } } } }, <<: *errs } }
+  /admin/csv-imports/preview:
+    post:
+      summary: Prévisualiser un import CSV
+      requestBody: { required: true, content: { multipart/form-data: { schema: { $ref: '#/components/schemas/CsvImportUpload' } } } }
+      responses: { '200': { description: Aperçu, content: { application/json: { schema: { $ref: '#/components/schemas/CsvPreview' } } } }, <<: *errs }
+  /admin/csv-imports/{id}/confirm:
+    post: { summary: Confirmer l'import, parameters: [{ name: id, in: path, required: true, schema: { type: string } }, *ticket], responses: { '204': { description: Importé }, <<: *errs } }
+  /admin/images:
+    post:
+      summary: Ajouter une image (description proposée par Kim)
+      parameters: [*idem]
+      requestBody: { required: true, content: { multipart/form-data: { schema: { $ref: '#/components/schemas/ImageUpload' } } } }
+      responses: { '201': { description: Image, content: { application/json: { schema: { $ref: '#/components/schemas/StoredImage' } } } }, <<: *errs }
+  /admin/site-backgrounds/{slot}:
+    parameters: [{ name: slot, in: path, required: true, schema: { type: integer, minimum: 1, maximum: 3 } }]
+    get: { summary: Fond d'accueil, responses: { '200': { description: Fond, content: { application/json: { schema: { $ref: '#/components/schemas/SiteBackground' } } } }, <<: *errs } }
+    put:
+      summary: Remplacer le fond
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [image_id], properties: { image_id: { type: string, format: uuid } } } } } }
+      responses: { '200': { description: Fond, content: { application/json: { schema: { $ref: '#/components/schemas/SiteBackground' } } } }, <<: *errs }
+    delete: { summary: Rétablir l'image par défaut, responses: { '204': { description: Rétabli }, <<: *errs } }
+  /admin/center-information:
+    get: { summary: Informations du Centre, responses: { '200': { description: Informations, content: { application/json: { schema: { $ref: '#/components/schemas/CenterInformation' } } } }, <<: *errs } }
+    put:
+      summary: Modifier les informations du Centre
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CenterInformation' } } } }
+      responses: { '200': { description: Informations, content: { application/json: { schema: { $ref: '#/components/schemas/CenterInformation' } } } }, <<: *errs }
+  /admin/opening-hours:
+    get: { summary: Horaires, responses: { '200': { description: Horaires, content: { application/json: { schema: { $ref: '#/components/schemas/OpeningHours' } } } }, <<: *errs } }
+    put:
+      summary: Modifier les horaires
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OpeningHours' } } } }
+      responses: { '200': { description: Horaires, content: { application/json: { schema: { $ref: '#/components/schemas/OpeningHours' } } } }, <<: *errs }
+  /admin/messages-types:
+    get: { summary: Messages types par langue, responses: { '200': { description: Messages, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/MessageType' } } } } }, <<: *errs } }
+  /admin/messages-types/{key}/{language}:
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string } }
+      - { name: language, in: path, required: true, schema: { $ref: '#/components/schemas/Language' } }
+    put:
+      summary: Modifier un message type
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string } } } } } }
+      responses: { '200': { description: Message, content: { application/json: { schema: { $ref: '#/components/schemas/MessageType' } } } }, <<: *errs }
+  /admin/messages-types/{key}/{language}/factory-reset:
+    post:
+      summary: Rétablir la valeur d'usine
+      parameters: [{ name: key, in: path, required: true, schema: { type: string } }, { name: language, in: path, required: true, schema: { $ref: '#/components/schemas/Language' } }, *ticket]
+      responses: { '200': { description: Message, content: { application/json: { schema: { $ref: '#/components/schemas/MessageType' } } } }, <<: *errs }
+  /admin/whatsapp-menus:
+    get: { summary: Menus et boutons WhatsApp, responses: { '200': { description: Menus, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/WhatsAppMenu' } } } } }, <<: *errs } }
+  /admin/whatsapp-menus/{id}:
+    put:
+      summary: Modifier un menu
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/WhatsAppMenuWrite' } } } }
+      responses: { '200': { description: Menu, content: { application/json: { schema: { $ref: '#/components/schemas/WhatsAppMenu' } } } }, <<: *errs }
+  /admin/settings:
+    get: { summary: Réglages et quotas, responses: { '200': { description: Réglages, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Setting' } } } } }, <<: *errs } }
+  /admin/settings/{key}:
+    patch:
+      summary: Modifier un réglage
+      parameters: [{ name: key, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [value], properties: { value: { $ref: '#/components/schemas/SettingValue' } } } } } }
+      responses: { '200': { description: Réglage, content: { application/json: { schema: { $ref: '#/components/schemas/Setting' } } } }, <<: *errs }
+  /admin/channels:
+    get: { summary: État des canaux, responses: { '200': { description: Canaux, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ChannelState' } } } } }, <<: *errs } }
+  /admin/channels/{channel}:
+    patch:
+      summary: Activer, arrêter ou mettre en maintenance
+      parameters: [{ name: channel, in: path, required: true, schema: { type: string, enum: [whatsapp] } }, *ticket_optional]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelWrite' } } } }
+      responses: { '200': { description: Canal, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelState' } } } }, <<: *errs }
+  /admin/ai-models:
+    get: { summary: Modèles d'IA et niveau de service, responses: { '200': { description: Configuration, content: { application/json: { schema: { $ref: '#/components/schemas/AiModelConfig' } } } }, <<: *errs } }
+    put:
+      summary: Changer l'ordre principal / secours
+      parameters: [*ticket]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AiModelWrite' } } } }
+      responses: { '200': { description: Configuration, content: { application/json: { schema: { $ref: '#/components/schemas/AiModelConfig' } } } }, <<: *errs }
+  /admin/ai-models/test:
+    post:
+      summary: Tester un modèle
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [model_id], properties: { model_id: { type: string } } } } } }
+      responses: { '200': { description: Résultat, content: { application/json: { schema: { $ref: '#/components/schemas/AiModelTestResult' } } } }, <<: *errs }
+  /admin/secrets-status:
+    get: { summary: État des clés secrètes (jamais leur valeur), responses: { '200': { description: États, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/SecretState' } } } } }, <<: *errs } }
+  /admin/whatsapp/status:
+    get: { summary: Santé de la liaison WhatsApp, responses: { '200': { description: État, content: { application/json: { schema: { $ref: '#/components/schemas/WhatsAppStatus' } } } }, <<: *errs } }
+  /admin/blocked-senders:
+    get: { summary: Numéros bloqués, responses: { '200': { description: Numéros, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/BlockedSender' } } } } }, <<: *errs } }
+    post:
+      summary: Bloquer un numéro
+      parameters: [*idem, *ticket]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BlockedSenderWrite' } } } }
+      responses: { '201': { description: Bloqué, content: { application/json: { schema: { $ref: '#/components/schemas/BlockedSender' } } } }, <<: *errs }
+  /admin/blocked-senders/{id}:
+    delete: { summary: Lever le blocage, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '204': { description: Levé }, <<: *errs } }
+  /admin/staff:
+    get: { summary: Comptes du personnel, responses: { '200': { description: Comptes, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/StaffAccount' } } } } }, <<: *errs } }
+    post:
+      summary: Inviter une personne du personnel (invitation par e-mail)
+      parameters: [*idem, *ticket]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StaffInvitation' } } } }
+      responses: { '201': { description: Compte, content: { application/json: { schema: { $ref: '#/components/schemas/StaffAccount' } } } }, <<: *errs }
+  /admin/staff/{id}:
+    patch:
+      summary: Changer le rôle ou désactiver
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }, *ticket]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StaffUpdate' } } } }
+      responses: { '200': { description: Compte, content: { application/json: { schema: { $ref: '#/components/schemas/StaffAccount' } } } }, <<: *errs }
+  /admin/requests:
+    get:
+      summary: Demandes (salle, inscription, partenariat)
+      parameters: [*cursor, *size, { name: kind, in: query, schema: { $ref: '#/components/schemas/RequestKind' } }, { name: status, in: query, schema: { $ref: '#/components/schemas/RequestStatus' } }]
+      responses: { '200': { description: Page, content: { application/json: { schema: { $ref: '#/components/schemas/RequestPage' } } } }, <<: *errs }
+  /admin/requests/{id}:
+    get: { summary: Détail d'une demande, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: Demande, content: { application/json: { schema: { $ref: '#/components/schemas/RequestDetail' } } } }, <<: *errs } }
+  /admin/requests/{id}/decision:
+    post:
+      summary: Valider ou refuser avec message envoyé sur WhatsApp
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }, *idem, *ticket_optional]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RequestDecision' } } } }
+      responses: { '200': { description: Demande, content: { application/json: { schema: { $ref: '#/components/schemas/RequestDetail' } } } }, <<: *errs }
+  /admin/chats/flagged:
+    get:
+      summary: Conversations à reprendre
+      parameters: [*cursor, *size]
+      responses: { '200': { description: Page, content: { application/json: { schema: { $ref: '#/components/schemas/ChatPage' } } } }, <<: *errs }
+  /admin/chats/{id}:
+    get: { summary: Résumé d'une conversation, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: Conversation, content: { application/json: { schema: { $ref: '#/components/schemas/ChatSummary' } } } }, <<: *errs } }
+  /admin/chats/{id}/messages:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      summary: Messages (les plus récents d'abord)
+      parameters: [*cursor, *size]
+      responses: { '200': { description: Page, content: { application/json: { schema: { $ref: '#/components/schemas/ChatMessagePage' } } } }, <<: *errs }
+    post:
+      summary: Répondre en tant qu'agent
+      parameters: [*idem]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string } } } } } }
+      responses: { '201': { description: Message envoyé, content: { application/json: { schema: { $ref: '#/components/schemas/ChatMessage' } } } }, <<: *errs }
+  /admin/chats/{id}/takeover:
+    post: { summary: Reprendre la main (Kim se tait), parameters: [{ name: id, in: path, required: true, schema: { type: string } }, *ticket], responses: { '200': { description: Conversation, content: { application/json: { schema: { $ref: '#/components/schemas/ChatSummary' } } } }, <<: *errs } }
+  /admin/chats/{id}/release:
+    post: { summary: Rendre la main à Kim, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '200': { description: Conversation, content: { application/json: { schema: { $ref: '#/components/schemas/ChatSummary' } } } }, <<: *errs } }
+  /admin/contacts/{id}/export:
+    post: { summary: Exporter les données d'un usager, parameters: [{ name: id, in: path, required: true, schema: { type: string } }, *ticket], responses: { '200': { description: Lien de téléchargement, content: { application/json: { schema: { $ref: '#/components/schemas/DataExportLink' } } } }, <<: *errs } }
+  /admin/contacts/{id}:
+    delete: { summary: Supprimer les données d'un usager, parameters: [{ name: id, in: path, required: true, schema: { type: string } }, *ticket], responses: { '204': { description: Supprimé }, <<: *errs } }
+  /admin/purge:
+    post:
+      summary: Purger les données expirées
+      parameters: [*ticket]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [kind], properties: { kind: { type: string, enum: [conversations, requests] } } } } } }
+      responses: { '200': { description: Résultat, content: { application/json: { schema: { $ref: '#/components/schemas/DeletedCount' } } } }, <<: *errs }
+  /admin/demo-content:
+    delete: { summary: 'Supprimer tout le contenu de démonstration', parameters: [*ticket], responses: { '200': { description: Résultat, content: { application/json: { schema: { $ref: '#/components/schemas/DeletedCount' } } } }, <<: *errs } }
+  /admin/unanswered-questions:
+    get: { summary: Questions sans réponse classées par fréquence, parameters: [*cursor, *size], responses: { '200': { description: Page, content: { application/json: { schema: { $ref: '#/components/schemas/UnansweredPage' } } } }, <<: *errs } }
+  /admin/unanswered-questions/{id}/dismiss:
+    post: { summary: Écarter une question, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { '204': { description: Écartée }, <<: *errs } }
+  /admin/simulator:
+    post:
+      summary: Poser une question à Kim comme sur WhatsApp
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SimulatorRequest' } } } }
+      responses: { '200': { description: Réponse, content: { application/json: { schema: { $ref: '#/components/schemas/SimulatorResponse' } } } }, <<: *errs }
+  /admin/usage:
+    get:
+      summary: Consommation et coût estimé
+      parameters: [{ name: month, in: query, schema: { type: string, pattern: '^\d{4}-\d{2}$' } }]
+      responses: { '200': { description: Consommation, content: { application/json: { schema: { $ref: '#/components/schemas/UsageSummary' } } } }, <<: *errs }
+  /admin/audit-log:
+    get:
+      summary: Journal de toute modification
+      parameters: [*cursor, *size, { name: level, in: query, schema: { type: integer, minimum: 0, maximum: 3 } }]
+      responses: { '200': { description: Page, content: { application/json: { schema: { $ref: '#/components/schemas/AuditPage' } } } }, <<: *errs }
+components:
+  responses:
+    Error: { description: Erreur au format commun, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    PublicPage: { description: Page publique, content: { application/json: { schema: { $ref: '#/components/schemas/PublicPage' } } } }
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object, additionalProperties: true }
+            trace_id: { type: string }
+    Language: { type: string, enum: [fr, en, ko] }
+    LocalizedText: { type: object, required: [fr, en, ko], properties: { fr: { type: string }, en: { type: string }, ko: { type: string } } }
+    Role: { type: string, enum: [administrator, editor, agent] }
+    ServiceLevel: { type: string, enum: [N0, N1, N2, N3] }
+    PublicationStatus: { type: string, enum: [draft, published] }
+    ContentResource: { type: string, enum: [rooms, activities, events, news, faq-entries, legal-pages] }
+    StaffUser:
+      type: object
+      required: [id, email, display_name, role]
+      properties: { id: { type: string }, email: { type: string }, display_name: { type: string }, role: { $ref: '#/components/schemas/Role' } }
+    Session:
+      type: object
+      required: [access_token, expires_in_seconds, user]
+      properties: { access_token: { type: string }, expires_in_seconds: { type: integer }, user: { $ref: '#/components/schemas/StaffUser' } }
+    LoginRequest: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } }
+    LoginResult:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [authenticated, two_factor_required] }
+        session: { oneOf: [{ $ref: '#/components/schemas/Session' }, { type: 'null' }] }
+        challenge_id: { type: [string, 'null'] }
+    TwoFactorRequest: { type: object, required: [challenge_id, code], properties: { challenge_id: { type: string }, code: { type: string } } }
+    ReauthenticateRequest: { type: object, required: [code], properties: { code: { type: string } } }
+    ConfirmableAction:
+      type: string
+      enum: [content_delete, csv_import_confirm, request_refuse, chat_takeover, blocked_sender_add, factory_default_restore, channel_change, ai_model_change, staff_invite, staff_update, contact_export, contact_delete, data_purge, demo_content_delete]
+    ConfirmationRequest: { type: object, required: [action, object_id], properties: { action: { $ref: '#/components/schemas/ConfirmableAction' }, object_id: { type: string } } }
+    ConfirmationTicket: { type: object, required: [ticket, expires_in_seconds], properties: { ticket: { type: string }, expires_in_seconds: { type: integer } } }
+    FieldValue: { type: [string, number, boolean, 'null'] }
+    ContentEntry:
+      type: object
+      required: [id, status, title, fields, translation_status, updated_at, version]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/PublicationStatus' }
+        title: { type: string }
+        fields: { type: object, additionalProperties: { $ref: '#/components/schemas/FieldValue' } }
+        image_id: { type: [string, 'null'] }
+        image_url: { type: [string, 'null'] }
+        is_demo: { type: boolean }
+        translation_status: { type: string, enum: [up_to_date, pending] }
+        updated_at: { type: string, format: date-time }
+        version: { type: integer }
+    ContentWrite:
+      type: object
+      required: [status, fields]
+      properties: { status: { $ref: '#/components/schemas/PublicationStatus' }, fields: { type: object, additionalProperties: { $ref: '#/components/schemas/FieldValue' } }, image_id: { type: [string, 'null'] } }
+    ContentPage: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ContentEntry' } }, next_cursor: { type: [string, 'null'] } } }
+    ContentVersion: { type: object, required: [version, saved_at, saved_by, summary], properties: { version: { type: integer }, saved_at: { type: string, format: date-time }, saved_by: { type: string }, summary: { type: string } } }
+    TrashItem: { type: object, required: [id, resource, name, deleted_at, purge_at], properties: { id: { type: string }, resource: { $ref: '#/components/schemas/ContentResource' }, name: { type: string }, deleted_at: { type: string, format: date-time }, purge_at: { type: string, format: date-time } } }
+    CsvImportUpload: { type: object, required: [resource, file], properties: { resource: { $ref: '#/components/schemas/ContentResource' }, file: { type: string, format: binary } } }
+    CsvPreview:
+      type: object
+      required: [import_id, valid_rows, invalid_rows, errors]
+      properties:
+        import_id: { type: string }
+        valid_rows: { type: integer }
+        invalid_rows: { type: integer }
+        errors: { type: array, items: { type: object, required: [line, message], properties: { line: { type: integer }, message: { type: string } } } }
+    ImageUpload: { type: object, required: [file], properties: { file: { type: string, format: binary } } }
+    StoredImage: { type: object, required: [id, url], properties: { id: { type: string, format: uuid }, url: { type: string }, alt_suggestion: { type: [string, 'null'] } } }
+    SiteBackground: { type: object, required: [slot, is_default], properties: { slot: { type: integer }, image_url: { type: [string, 'null'] }, is_default: { type: boolean } } }
+    SocialLink: { type: object, required: [network, url], properties: { network: { type: string }, url: { type: string } } }
+    CenterInformation:
+      type: object
+      required: [name, address, phone, email, whatsapp_number, social_links, mission, vision, director_message]
+      properties:
+        name: { type: string }
+        address: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        whatsapp_number: { type: string, description: Chiffres seuls au format international sans + }
+        social_links: { type: array, items: { $ref: '#/components/schemas/SocialLink' } }
+        mission: { type: string }
+        vision: { type: string }
+        director_message: { type: string }
+    OpeningDay: { type: object, required: [weekday, is_open], properties: { weekday: { type: integer, minimum: 1, maximum: 7 }, is_open: { type: boolean }, opens_at: { type: [string, 'null'] }, closes_at: { type: [string, 'null'] } } }
+    OpeningHours: { type: object, required: [days], properties: { days: { type: array, items: { $ref: '#/components/schemas/OpeningDay' } } } }
+    PublicEntry: { type: object, required: [id, title], properties: { id: { type: string }, title: { type: string }, summary: { type: [string, 'null'] }, image_url: { type: [string, 'null'] }, starts_at: { type: [string, 'null'], format: date-time } } }
+    PublicPage: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/PublicEntry' } }, next_cursor: { type: [string, 'null'] } } }
+    LegalPage: { type: object, required: [slug, title, body], properties: { slug: { type: string }, title: { type: string }, body: { type: string } } }
+    MessageType: { type: object, required: [key, label, language, text, is_factory_default], properties: { key: { type: string }, label: { type: string }, language: { $ref: '#/components/schemas/Language' }, text: { type: string }, is_factory_default: { type: boolean } } }
+    MenuEntry: { type: object, required: [id, action, titles], properties: { id: { type: string }, action: { type: string }, titles: { $ref: '#/components/schemas/LocalizedText' } } }
+    WhatsAppMenuWrite: { type: object, required: [entries], properties: { entries: { type: array, items: { $ref: '#/components/schemas/MenuEntry' } } } }
+    WhatsAppMenu:
+      type: object
+      required: [id, name, kind, entries, available_actions]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [buttons, list] }
+        entries: { type: array, items: { $ref: '#/components/schemas/MenuEntry' } }
+        available_actions: { type: array, items: { type: object, required: [value, label], properties: { value: { type: string }, label: { type: string } } } }
+    SettingValue: { type: [integer, boolean, string] }
+    Setting:
+      type: object
+      required: [key, group, label, help, kind, value]
+      properties:
+        key: { type: string }
+        group: { type: string }
+        label: { type: string }
+        help: { type: string }
+        kind: { type: string, enum: [integer, boolean, choice] }
+        value: { $ref: '#/components/schemas/SettingValue' }
+        min: { type: [integer, 'null'] }
+        max: { type: [integer, 'null'] }
+        unit: { type: [string, 'null'] }
+        choices: { type: [array, 'null'], items: { type: object, required: [value, label], properties: { value: { type: string }, label: { type: string } } } }
+    ChannelState: { type: object, required: [channel, enabled, maintenance_mode], properties: { channel: { type: string, enum: [whatsapp] }, enabled: { type: boolean }, maintenance_mode: { type: boolean } } }
+    ChannelWrite: { type: object, required: [enabled, maintenance_mode], properties: { enabled: { type: boolean }, maintenance_mode: { type: boolean } } }
+    AiModelOption: { type: object, required: [id, label, is_free], properties: { id: { type: string }, label: { type: string }, is_free: { type: boolean } } }
+    AiModelConfig: { type: object, required: [primary_model_id, available_models, service_level], properties: { primary_model_id: { type: string }, fallback_model_id: { type: [string, 'null'] }, available_models: { type: array, items: { $ref: '#/components/schemas/AiModelOption' } }, service_level: { $ref: '#/components/schemas/ServiceLevel' } } }
+    AiModelWrite: { type: object, required: [primary_model_id], properties: { primary_model_id: { type: string }, fallback_model_id: { type: [string, 'null'] } } }
+    AiModelTestResult: { type: object, required: [ok, latency_ms, message], properties: { ok: { type: boolean }, latency_ms: { type: integer }, message: { type: string } } }
+    SecretState: { type: object, required: [name, label, state], properties: { name: { type: string }, label: { type: string }, state: { type: string, enum: [configured, missing, valid, invalid] }, last_rotated_at: { type: [string, 'null'], format: date-time } } }
+    WhatsAppStatus: { type: object, required: [webhook_verified, recent_delivery_failures], properties: { webhook_verified: { type: boolean }, recent_delivery_failures: { type: integer }, last_message_received_at: { type: [string, 'null'], format: date-time } } }
+    BlockedSender: { type: object, required: [id, masked_number, reason, created_at], properties: { id: { type: string }, masked_number: { type: string }, reason: { type: string }, created_at: { type: string, format: date-time } } }
+    BlockedSenderWrite: { type: object, required: [phone_number, reason], properties: { phone_number: { type: string }, reason: { type: string } } }
+    StaffAccount: { type: object, required: [id, email, display_name, role, is_active], properties: { id: { type: string }, email: { type: string }, display_name: { type: string }, role: { $ref: '#/components/schemas/Role' }, is_active: { type: boolean } } }
+    StaffInvitation: { type: object, required: [email, display_name, role], properties: { email: { type: string }, display_name: { type: string }, role: { $ref: '#/components/schemas/Role' } } }
+    StaffUpdate: { type: object, properties: { role: { $ref: '#/components/schemas/Role' }, is_active: { type: boolean } } }
+    RequestKind: { type: string, enum: [room, activity, partnership] }
+    RequestStatus: { type: string, enum: [pending_human_validation, validated, refused] }
+    RequestSummary: { type: object, required: [id, kind, status, summary, contact_label, created_at], properties: { id: { type: string }, kind: { $ref: '#/components/schemas/RequestKind' }, status: { $ref: '#/components/schemas/RequestStatus' }, summary: { type: string }, contact_label: { type: string }, created_at: { type: string, format: date-time } } }
+    RequestPage: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/RequestSummary' } }, next_cursor: { type: [string, 'null'] } } }
+    RequestDetail:
+      type: object
+      required: [summary, answers, tracking_number, consent_at]
+      properties:
+        summary: { $ref: '#/components/schemas/RequestSummary' }
+        answers: { type: array, items: { type: object, required: [label, value], properties: { label: { type: string }, value: { type: string } } } }
+        tracking_number: { type: string }
+        consent_at: { type: string, format: date-time }
+        contact_email: { type: [string, 'null'] }
+        refusal_reason: { type: [string, 'null'] }
+    RequestDecision: { type: object, required: [decision, message], properties: { decision: { type: string, enum: [validate, refuse] }, reason: { type: [string, 'null'] }, message: { type: string } } }
+    ChatSummary:
+      type: object
+      required: [id, contact_id, contact_label, last_message_preview, last_message_at, state, window_open]
+      properties:
+        id: { type: string }
+        contact_id: { type: string }
+        contact_label: { type: string }
+        last_message_preview: { type: string }
+        last_message_at: { type: string, format: date-time }
+        state: { type: string, enum: [kim, human, closed] }
+        flagged_reason: { type: [string, 'null'] }
+        window_open: { type: boolean }
+    ChatPage: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ChatSummary' } }, next_cursor: { type: [string, 'null'] } } }
+    ChatMessage:
+      type: object
+      required: [id, author, kind, text, sent_at]
+      properties:
+        id: { type: string }
+        author: { type: string, enum: [user, kim, agent] }
+        kind: { type: string, enum: [text, button, list, image, audio, other] }
+        text: { type: string }
+        sent_at: { type: string, format: date-time }
+        delivery: { type: [string, 'null'], enum: [sent, delivered, read, failed, null] }
+    ChatMessagePage: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ChatMessage' } }, next_cursor: { type: [string, 'null'] } } }
+    DataExportLink: { type: object, required: [download_url, expires_at], properties: { download_url: { type: string }, expires_at: { type: string, format: date-time } } }
+    DeletedCount: { type: object, required: [deleted_count], properties: { deleted_count: { type: integer } } }
+    UnansweredQuestion: { type: object, required: [id, text, occurrences, last_asked_at, language], properties: { id: { type: string }, text: { type: string }, occurrences: { type: integer }, last_asked_at: { type: string, format: date-time }, language: { type: string } } }
+    UnansweredPage: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/UnansweredQuestion' } }, next_cursor: { type: [string, 'null'] } } }
+    WhatsAppButton: { type: object, required: [id, title], properties: { id: { type: string }, title: { type: string } } }
+    WhatsAppListRow: { type: object, required: [id, title], properties: { id: { type: string }, title: { type: string }, description: { type: [string, 'null'] } } }
+    WhatsAppOutbound:
+      type: object
+      required: [kind, body]
+      properties:
+        kind: { type: string, enum: [text, buttons, list, image] }
+        body: { type: string }
+        buttons: { type: array, items: { $ref: '#/components/schemas/WhatsAppButton' } }
+        list_button_label: { type: [string, 'null'] }
+        rows: { type: array, items: { $ref: '#/components/schemas/WhatsAppListRow' } }
+        image_url: { type: [string, 'null'] }
+    SimulatorRequest: { type: object, required: [language, include_drafts], properties: { session_id: { type: [string, 'null'] }, language: { $ref: '#/components/schemas/Language' }, text: { type: [string, 'null'] }, button_id: { type: [string, 'null'] }, include_drafts: { type: boolean } } }
+    SimulatorResponse: { type: object, required: [session_id, messages, service_level], properties: { session_id: { type: string }, messages: { type: array, items: { $ref: '#/components/schemas/WhatsAppOutbound' } }, service_level: { $ref: '#/components/schemas/ServiceLevel' }, sources: { type: array, items: { type: string } } } }
+    Quota: { type: object, required: [used, limit], properties: { used: { type: integer }, limit: { type: integer } } }
+    TodaySummary:
+      type: object
+      required: [pending_requests, flagged_chats, unanswered_questions, service_level, whatsapp_month, ai_today]
+      properties:
+        pending_requests: { type: integer }
+        flagged_chats: { type: integer }
+        unanswered_questions: { type: integer }
+        service_level: { $ref: '#/components/schemas/ServiceLevel' }
+        whatsapp_month: { $ref: '#/components/schemas/Quota' }
+        ai_today: { $ref: '#/components/schemas/Quota' }
+    UsageAlert: { type: object, required: [id, level, message, raised_at], properties: { id: { type: string }, level: { type: string, enum: [info, warning, critical] }, message: { type: string }, raised_at: { type: string, format: date-time } } }
+    UsageSummary:
+      type: object
+      required: [month, whatsapp_messages, ai_requests, estimated_cost_fcfa, alerts]
+      properties:
+        month: { type: string }
+        whatsapp_messages: { $ref: '#/components/schemas/Quota' }
+        ai_requests: { type: integer }
+        estimated_cost_fcfa: { type: integer }
+        alerts: { type: array, items: { $ref: '#/components/schemas/UsageAlert' } }
+    AuditChange: { type: object, required: [field_label, before, after], properties: { field_label: { type: string }, before: { type: string }, after: { type: string } } }
+    AuditEntry: { type: object, required: [id, actor_name, action_label, object_label, level, created_at, changes], properties: { id: { type: string }, actor_name: { type: string }, action_label: { type: string }, object_label: { type: string }, level: { type: integer, minimum: 0, maximum: 3 }, created_at: { type: string, format: date-time }, changes: { type: array, items: { $ref: '#/components/schemas/AuditChange' } } } }
+    AuditPage: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }, next_cursor: { type: [string, 'null'] } } }

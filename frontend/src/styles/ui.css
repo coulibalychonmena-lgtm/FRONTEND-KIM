@@ -1,0 +1,67 @@
+/* Composants de base (shared/ui). Toutes les valeurs viennent des jetons. */
+.button {
+  min-block-size: var(--tap-size); min-inline-size: var(--tap-size); padding-inline: var(--space-4);
+  border: 1px solid transparent; border-radius: var(--radius-md); font: inherit; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); text-decoration: none;
+}
+.button--primary { background: var(--color-action); color: var(--color-on-action); }
+.button--secondary { background: var(--color-surface-raised); color: var(--color-text); border-color: var(--color-border); }
+.button--danger { background: var(--color-danger); color: var(--color-on-danger); }
+.button--quiet { background: transparent; color: var(--color-action-text); }
+.button[disabled], .button[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; }
+.field { display: flex; flex-direction: column; gap: var(--space-1); }
+.field__label { font-weight: 700; }
+.field__help { font-size: 0.875rem; color: var(--color-text-muted); }
+.field__error { font-size: 0.875rem; color: var(--color-danger); font-weight: 600; }
+.input {
+  min-block-size: var(--tap-size); padding: var(--space-2) var(--space-3); font: inherit; color: inherit;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  inline-size: 100%;
+}
+.input[aria-invalid='true'] { border-color: var(--color-danger); }
+textarea.input { min-block-size: 7rem; resize: vertical; }
+.checkbox { display: flex; gap: var(--space-3); align-items: center; min-block-size: var(--tap-size); }
+.checkbox input { inline-size: 1.5rem; block-size: 1.5rem; }
+.card {
+  background: var(--color-surface-raised); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md); padding: var(--space-4); box-shadow: var(--shadow-card);
+}
+.card--link { display: block; text-decoration: none; color: inherit; }
+.grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.badge {
+  display: inline-block; padding: 0 var(--space-3); border-radius: var(--radius-pill); font-size: 0.8125rem;
+  font-weight: 700; background: var(--color-surface-sunken); color: var(--color-text);
+}
+.badge--success { background: var(--color-success-soft); color: var(--color-success); }
+.badge--danger { background: var(--color-danger-soft); color: var(--color-danger); }
+.badge--warning { background: var(--color-warning-soft); color: var(--color-text); }
+.tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); border-block-end: 1px solid var(--color-border); margin-block-end: var(--space-4); }
+.tabs__tab {
+  min-block-size: var(--tap-size); padding-inline: var(--space-4); background: none; border: 0;
+  border-block-end: 3px solid transparent; font: inherit; color: var(--color-text); cursor: pointer;
+}
+.tabs__tab[aria-selected='true'] { border-block-end-color: var(--color-action); font-weight: 700; }
+.skeleton {
+  background: linear-gradient(90deg, var(--color-surface-sunken), var(--color-surface-raised), var(--color-surface-sunken));
+  background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: var(--radius-sm); min-block-size: 1.25rem;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+.state-box { text-align: center; padding: var(--space-6) var(--space-4); }
+.dialog-backdrop {
+  position: fixed; inset: 0; background: rgb(0 0 0 / 55%); display: grid; place-items: center;
+  padding: var(--space-4); z-index: 50;
+}
+.dialog {
+  background: var(--color-surface); color: var(--color-text); border-radius: var(--radius-md);
+  padding: var(--space-5); inline-size: min(32rem, 100%); box-shadow: var(--shadow-overlay);
+  display: flex; flex-direction: column; gap: var(--space-4);
+}
+.toast-region { position: fixed; inset-inline: var(--space-4); inset-block-end: var(--space-4); z-index: 60; display: grid; gap: var(--space-2); justify-items: center; }
+.toast {
+  background: var(--color-text); color: var(--color-surface); padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill); display: flex; gap: var(--space-3); align-items: center; box-shadow: var(--shadow-overlay);
+}
+.toast .button { color: var(--color-surface); text-decoration: underline; min-block-size: var(--tap-size); }
+.table-scroll { overflow-x: auto; }
+.table { inline-size: 100%; border-collapse: collapse; }
+.table th, .table td { padding: var(--space-2) var(--space-3); text-align: start; border-block-end: 1px solid var(--color-border); vertical-align: top; }

@@ -1,0 +1,26 @@
+/* Coque et écrans d'administration. */
+.admin { min-block-size: 100dvh; display: flex; flex-direction: column; }
+.admin__bar {
+  display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; justify-content: space-between;
+  padding: var(--space-3) var(--space-4); background: var(--color-surface-raised); border-block-end: 1px solid var(--color-border);
+}
+.admin__brand { font-weight: 800; color: var(--color-action-text); }
+.admin__nav { display: flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-2) var(--space-4); border-block-end: 1px solid var(--color-border); }
+.admin__nav a {
+  min-block-size: var(--tap-size); display: inline-flex; align-items: center; padding-inline: var(--space-3);
+  border-radius: var(--radius-sm); text-decoration: none; color: var(--color-text);
+}
+.admin__nav a[aria-current='page'] { background: var(--color-action); color: var(--color-on-action); font-weight: 700; }
+.admin__main { inline-size: 100%; max-inline-size: var(--content-width); margin-inline: auto; padding: var(--space-5) var(--space-4); flex: 1; }
+.counter { font-size: 2rem; font-weight: 800; line-height: 1.1; }
+.progress { block-size: 0.75rem; background: var(--color-surface-sunken); border-radius: var(--radius-pill); overflow: hidden; }
+.progress__bar { block-size: 100%; background: var(--color-success); }
+.progress__bar--warning { background: var(--color-action); }
+.progress__bar--critical { background: var(--color-danger); }
+.chat-thread { display: flex; flex-direction: column; gap: var(--space-2); max-block-size: 28rem; overflow-y: auto; padding: var(--space-3); background: var(--color-whatsapp-wallpaper); border-radius: var(--radius-md); }
+.bubble { max-inline-size: 85%; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-surface); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble--out { align-self: flex-end; background: var(--color-whatsapp-bubble); }
+.bubble__meta { display: block; font-size: 0.75rem; color: var(--color-text-muted); }
+.bubble-action { display: block; margin-block-start: var(--space-2); padding: var(--space-2); text-align: center; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); color: var(--color-action-text); font-weight: 700; }
+.counter-limit { font-size: 0.8125rem; color: var(--color-text-muted); }
+.counter-limit--over { color: var(--color-danger); font-weight: 700; }
